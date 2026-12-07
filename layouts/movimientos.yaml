@@ -1,0 +1,11 @@
+# Diseño del archivo de movimientos diarios (salida del batch nocturno).
+# Posiciones 1-based, como en el diseño de registro original.
+name: movimientos
+table: core.movimientos
+record_length: 40
+fields:
+  - {name: cuenta,   start: 1,  length: 10, type: string, required: true}
+  - {name: fecha,    start: 11, length: 8,  type: date}
+  - {name: importe,  start: 19, length: 13, type: decimal, scale: 2}   # PIC S9(11)V99
+  - {name: cantidad, start: 32, length: 5,  type: int}
+  - {name: canal,    start: 37, length: 4,  type: string}
