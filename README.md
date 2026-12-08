@@ -72,7 +72,13 @@ GROUP BY canal;
 ## Despliegue
 
 No hace falta instalar nada: se hace desde [Cloud Shell](https://shell.cloud.google.com), que ya trae
-`gcloud`, `terraform` y `gh`. Requisito: un proyecto de GCP con facturación vinculada.
+`gcloud` y `gh`. Requisito: un proyecto de GCP con facturación vinculada.
+
+Si Cloud Shell no tiene Terraform, instalalo en tu carpeta personal (queda guardado entre sesiones):
+
+```bash
+mkdir -p ~/bin && cd /tmp \n  && curl -fsSLo tf.zip https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip \n  && unzip -o tf.zip terraform -d ~/bin && export PATH=$HOME/bin:$PATH && cd -
+```
 
 **1. Crear la infraestructura con Terraform (una sola vez):**
 
