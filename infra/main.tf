@@ -22,6 +22,9 @@ locals {
     "storage.googleapis.com",
     "bigquery.googleapis.com",
     "artifactregistry.googleapis.com",
+    "iam.googleapis.com",
+    "iamcredentials.googleapis.com",
+    "sts.googleapis.com",
   ]
 }
 
@@ -69,7 +72,7 @@ resource "google_artifact_registry_repository" "images" {
 
 resource "google_bigquery_dataset" "core" {
   dataset_id  = "core"
-  location    = upper(var.region)
+  location    = var.region
   description = "Datos operativos cargados desde el mainframe"
   depends_on  = [google_project_service.apis]
 }

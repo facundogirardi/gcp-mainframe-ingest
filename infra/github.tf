@@ -1,8 +1,8 @@
 # Workload Identity Federation: GitHub Actions despliega sin claves de cuenta de servicio.
 
 resource "google_iam_workload_identity_pool" "github" {
-  workload_identity_pool_id = "github"
-  display_name              = "GitHub Actions"
+  workload_identity_pool_id = var.wif_pool_id
+  display_name              = "GitHub (mainframe-ingest)"
 }
 
 resource "google_iam_workload_identity_pool_provider" "github" {

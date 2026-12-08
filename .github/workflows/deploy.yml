@@ -1,22 +1,36 @@
-# Build, push a Artifact Registry y deploy a Cloud Run.
+# Build, push a Artifact Registry y deploy a Cloud Run cada vez que la CI pasa en main (o a mano).
 # Variables del repositorio (los valores salen de `terraform output`):
 #   GCP_PROJECT_ID, GCP_REGION, GCP_WIF_PROVIDER, GCP_DEPLOYER_SA
+# Mientras no estén cargadas, el job se saltea sin fallar.
 name: Deploy
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
+    if: >-
+      vars.GCP_PROJECT_ID != '' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     env:
-      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/mainframe-ingest/ingest:${{ github.sha }}
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/mainframe-ingest/ingest:${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
@@ -28,4 +42,6 @@ jobs:
           gcloud run deploy mainframe-ingest \
             --project "${{ vars.GCP_PROJECT_ID }}" \
             --region "${{ vars.GCP_REGION }}" \
-            --image "$IMAGE"
+            --image "$IMAGE" \
+            --quiet
+          echo "Imagen desplegada: $IMAGE" >> "$GITHUB_STEP_SUMMARY"

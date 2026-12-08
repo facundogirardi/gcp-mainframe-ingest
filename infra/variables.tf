@@ -6,7 +6,7 @@ variable "project_id" {
 variable "region" {
   description = "Región de los recursos"
   type        = string
-  default     = "southamerica-east1"
+  default     = "us-central1" # región de nivel 1: aplica la capa gratuita de Cloud Run
 }
 
 variable "image" {
@@ -37,4 +37,10 @@ variable "github_repo" {
   description = "Repositorio autorizado a desplegar (owner/repo) vía Workload Identity Federation"
   type        = string
   default     = "facundogirardi/gcp-mainframe-ingest"
+}
+
+variable "wif_pool_id" {
+  description = "ID del pool de Workload Identity Federation (propio, para convivir con otros pools del proyecto)"
+  type        = string
+  default     = "mainframe-ingest-github"
 }

@@ -71,18 +71,71 @@ GROUP BY canal;
 
 ## Despliegue
 
-Requisitos: un proyecto de GCP con facturación, Terraform ≥ 1.6 y `gcloud`.
+No hace falta instalar nada: se hace desde [Cloud Shell](https://shell.cloud.google.com), que ya trae
+`gcloud`, `terraform` y `gh`. Requisito: un proyecto de GCP con facturación vinculada.
+
+**1. Crear la infraestructura con Terraform (una sola vez):**
 
 ```bash
-cd infra
-cp terraform.tfvars.example terraform.tfvars   # completar project_id
+gh repo clone facundogirardi/gcp-mainframe-ingest && cd gcp-mainframe-ingest/infra
+gcloud config set project MI-PROJECT-ID
 terraform init
-terraform apply
+terraform apply -var project_id=MI-PROJECT-ID      # revisar el plan y confirmar con "yes"
 ```
 
-Terraform crea las APIs, el bucket (con limpieza automática de `processed/`), Artifact Registry, el dataset y la tabla de BigQuery, las cuentas de servicio, el servicio de Cloud Run, el trigger de Eventarc y la federación con GitHub.
+Terraform crea:
 
-Después, en el repositorio de GitHub, se cargan como *variables* los valores de `terraform output` (`GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`) y se ejecuta el workflow **Deploy**, que construye la imagen, la sube a Artifact Registry y la despliega.
+- las APIs;
+- el bucket, con limpieza automática de `processed/`;
+- Artifact Registry;
+- el dataset y la tabla de BigQuery;
+- las cuentas de servicio con mínimo privilegio;
+- el servicio de Cloud Run, que arranca con una imagen de ejemplo;
+- el trigger de Eventarc;
+- su propio pool de Workload Identity Federation, para convivir con otros pools del proyecto.
+
+La región por defecto es `us-central1`, donde aplica la capa gratuita de Cloud Run.
+
+> Si el `apply` falla con un error de Eventarc o de permisos del *service agent*, es porque las APIs recién
+> habilitadas todavía se están propagando. Esperá un minuto y volvé a correr `terraform apply`.
+
+**2. Conectar GitHub.** Cargá en el repo los valores que muestra `terraform output`, como *variables* de
+Actions:
+
+```bash
+gh variable set GCP_PROJECT_ID   -b "MI-PROJECT-ID"
+gh variable set GCP_REGION       -b "us-central1"
+gh variable set GCP_WIF_PROVIDER -b "$(terraform output -raw wif_provider)"
+gh variable set GCP_DEPLOYER_SA  -b "$(terraform output -raw deployer_service_account)"
+```
+
+**3. Desplegar.** Corré `gh workflow run deploy.yml`, o en GitHub andá a **Actions** → **Deploy** → **Run
+workflow**. A partir de ahí, cada push a `main` que pasa la CI se despliega solo. El workflow construye la
+imagen, la sube a Artifact Registry y actualiza Cloud Run.
+
+**4. Probarlo de punta a punta:**
+
+```bash
+cd ..
+BUCKET=$(terraform -chdir=infra output -raw landing_bucket)
+gcloud storage cp samples/MOV20261130.txt gs://$BUCKET/incoming/movimientos/
+sleep 20
+bq query --nouse_legacy_sql 'SELECT canal, COUNT(*) n, SUM(importe) total FROM core.movimientos GROUP BY canal'
+gcloud storage ls -r gs://$BUCKET/processed/
+```
+
+El servicio de Cloud Run es **interno**: no tiene URL pública y solo lo invoca Eventarc. Los logs de cada
+archivo se ven en la consola, en ☰ → Cloud Run → `mainframe-ingest` → **Logs**.
+
+**Costo:** con archivos de prueba, todo entra en las capas gratuitas de Cloud Run, Cloud Storage, BigQuery y
+Eventarc. Para dar de baja todo, primero hay que quitar la protección de la tabla y después destruir:
+
+```bash
+terraform -chdir=infra apply -var project_id=MI-PROJECT-ID -var deletion_protection=false
+terraform -chdir=infra destroy -var project_id=MI-PROJECT-ID -var deletion_protection=false
+```
+
+El bucket se borra solo si está vacío.
 
 ## Desarrollo
 
