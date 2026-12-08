@@ -9,6 +9,11 @@ Pipeline **serverless y orientado a eventos** en Google Cloud para cargar en **B
 
 Se sube un archivo al bucket y en segundos los datos quedan consultables en BigQuery, sin servidores que administrar y con costo cero cuando no llegan archivos.
 
+## Objetivo
+
+- Llevar las salidas batch del mainframe (archivos de **ancho fijo**) a **BigQuery** de forma automática, sin servidores que administrar.
+- Mostrar una arquitectura serverless y orientada a eventos (Cloud Storage → Eventarc → Cloud Run → BigQuery), con toda la infraestructura en **Terraform**.
+
 ## Arquitectura
 
 ```mermaid
@@ -164,6 +169,26 @@ samples/             archivo de ejemplo
 ```
 
 El CI corre `gofmt`, `go vet`, los tests con `-race`, el build de la imagen y `terraform fmt` + `terraform validate`.
+
+## Flujo de trabajo con Git
+
+- `main` es la rama estable: siempre compila y pasa los tests.
+- Cada cambio se hace en una rama corta que sale de `main`, con un prefijo según el tipo: `feat/`, `fix/`, `docs/` o `chore/`.
+- Los commits son chicos y describen qué cambia y por qué (por ejemplo, `fix: redondeo de importes negativos`).
+- Se abre un Pull Request contra `main`. GitHub Actions corre `gofmt`, `go vet`, los tests con `-race`, el build de la imagen y `terraform fmt` + `terraform validate`. Se mergea solo con el CI en verde.
+
+```bash
+git switch main && git pull
+git switch -c feat/mi-cambio
+# cambios + tests; antes de subir, lo mismo que corre el CI:
+gofmt -l . && go vet ./... && go test -race ./...
+cd infra && terraform fmt -check && terraform validate
+git add -A && git commit -m "feat: descripción del cambio"
+git push -u origin feat/mi-cambio
+gh pr create --fill
+```
+
+Cuando el CI de `main` termina en verde, el workflow `deploy` construye la imagen y la publica en **Cloud Run** (servicio `mainframe-ingest`) sin pasos manuales. También se puede lanzar a mano desde *Actions → deploy → Run workflow*. Para volver atrás, se revierte el commit (`git revert`) y el pipeline despliega la versión anterior.
 
 ## Licencia
 
